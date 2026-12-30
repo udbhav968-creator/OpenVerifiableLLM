@@ -30,6 +30,7 @@ os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
 import argparse
+from collections import Counter
 import errno
 try:
     import fcntl
@@ -880,11 +881,13 @@ def cmd_verify(a):
               and state_digest(model, opt) == chain[0]["state"])
         print(f"initialization: {'MATCH' if ok else 'MISMATCH'}", flush=True)
         report["checks"].append({"initialization": ok})
-        # A set, so a segment named twice (`--segment 7 7`) is replayed once and counted once.
-        segments = set(range(len(chain) - 1)) if a.all else set(a.segment or [])
+        # One Counter pass gives both the unique indices and how often each was named, so a
+        # segment named twice (`--segment 7 7`) is replayed once and counted once.
+        named = Counter(a.segment or [])
+        segments = set(range(len(chain) - 1)) if a.all else set(named)
         if not a.all:
-            for k in sorted(segments):
-                if (n := (a.segment or []).count(k)) > 1:
+            for k, n in sorted(named.items()):
+                if n > 1:
                     print(f"segment {k} given {n} times; checking it once", flush=True)
         if random_count:
             pool = [k for k in range(len(chain) - 1) if k not in segments]
